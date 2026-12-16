@@ -114,3 +114,5 @@ tests/test_shared_toolkit.py::test_cli_harness_entrypoint_exits_zero PASSED     
 
 =================================================================== 6 passed in 0.02s ====================================================================
 ```
+---
+Disclosure: Partly vibe-coded using Gemini.
