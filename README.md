@@ -62,3 +62,53 @@ Run the unit and multi-plugin integration test suite:
 ```bash
 pytest -v
 ```
+
+## Verification Output
+
+### 1. Activate Virtual Environment & Run Plugin Harness
+
+```text
+❯ python3 -m src.toolkit.harness --plugin plugins.example_hygiene_plugin:HygienePlugin
+
+Plugin: example-repo-hygiene (v0.1.0)
+Scenarios Passed: 3/3 | False Positives: 0 | Precision: 1.00
+------------------------------------------------------------------------------
+Scenario                         Type                       Result   Details
+------------------------------------------------------------------------------
+repo_compliant                   compliant                  PASS     OK
+repo_non_compliant               non_compliant              PASS     OK
+repo_missing_evidence            ambiguous_missing_evidence PASS     OK
+------------------------------------------------------------------------------
+❯ python3 -m src.toolkit.harness --plugin plugins.sbom_presence_plugin:SBOMPresencePlugin
+
+Plugin: example-sbom-presence (v0.1.0)
+Scenarios Passed: 3/3 | False Positives: 0 | Precision: 1.00
+------------------------------------------------------------------------------
+Scenario                         Type                       Result   Details
+------------------------------------------------------------------------------
+sbom_present                     compliant                  PASS     OK
+sbom_missing                     non_compliant              PASS     OK
+sbom_empty                       ambiguous_missing_evidence PASS     OK
+------------------------------------------------------------------------------
+```
+
+### 2. Run `pytest` Suite
+
+```text
+❯ pytest -v
+
+================================================================== test session starts ===================================================================
+platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0 -- /Users/rrsharon/projects/darnit-plugin-test-poc/.venv/bin/python3.14
+cachedir: .pytest_cache
+rootdir: /Users/rrsharon/projects/darnit-plugin-test-poc
+collected 6 items                                                                                                                                        
+
+tests/test_shared_toolkit.py::test_plugins_via_shared_standard_neutral_harness PASSED                                                              [ 16%]
+tests/test_shared_toolkit.py::test_runner_downgrades_pass_without_evidence PASSED                                                                  [ 33%]
+tests/test_shared_toolkit.py::test_runner_downgrades_pass_with_low_confidence_evidence PASSED                                                      [ 50%]
+tests/test_shared_toolkit.py::test_runner_preserves_pass_at_confidence_threshold PASSED                                                            [ 66%]
+tests/test_shared_toolkit.py::test_harness_detects_false_positive_in_non_compliant_scenario PASSED                                                 [ 83%]
+tests/test_shared_toolkit.py::test_cli_harness_entrypoint_exits_zero PASSED                                                                        [100%]
+
+=================================================================== 6 passed in 0.02s ====================================================================
+```
