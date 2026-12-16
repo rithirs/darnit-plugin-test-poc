@@ -47,7 +47,7 @@ def test_example_hygiene_plugin_via_shared_harness() -> None:
         assert outcome.passed, f"Scenario failed: {outcome.violations}"
 
 
-def test_runner_rejects_pass_without_evidence(tmp_path: Path) -> None:
+def test_runner_downgrades_pass_without_evidence(tmp_path: Path, caplog) -> None:
     runner = ComplianceRunner(timestamp_iso="2026-06-01T12:00:00+00:00")
     plugin = _BuggyEmptyEvidencePlugin()
 
@@ -56,13 +56,58 @@ def test_runner_rejects_pass_without_evidence(tmp_path: Path) -> None:
     assert len(attestation.results) == 1
     result = attestation.results[0]
     assert result.check_id == "BUG-01-UNVERIFIED-PASS"
-    assert result.status == CheckStatus.ERROR
-    assert result.has_evidence()
-    assert result.evidence[0].source == "core_runner_guardrail"
+    assert result.status == CheckStatus.INCONCLUSIVE
+    assert not result.has_evidence()
+    assert "no evidence items were provided" in result.message
+    assert "no evidence items were provided" in caplog.text
 
     parsed_json = json.loads(attestation.to_json())
     assert parsed_json["summary"]["PASS"] == 0
-    assert parsed_json["summary"]["ERROR"] == 1
+    assert parsed_json["summary"]["INCONCLUSIVE"] == 1
+
+
+def test_runner_downgrades_pass_with_low_confidence_evidence(tmp_path: Path, caplog) -> None:
+    class _LowConfidencePlugin:
+        plugin_id = "low-confidence"
+        plugin_version = "1.0.0"
+
+        def evaluate(self, target_dir: Path) -> list[CheckResult]:
+            return [
+                CheckResult(
+                    check_id="CHK-LOW-CONFIDENCE",
+                    status=CheckStatus.PASS,
+                    message="Claiming pass with low-confidence evidence.",
+                    evidence=(Evidence(source="test", confidence=0.79),),
+                )
+            ]
+
+    attestation = ComplianceRunner().run(_LowConfidencePlugin(), tmp_path)
+    result = attestation.results[0]
+
+    assert result.status == CheckStatus.INCONCLUSIVE
+    assert result.evidence[0].confidence == 0.79
+    assert "evidence confidence is below the required 0.8" in result.message
+    assert "evidence confidence is below the required 0.8" in caplog.text
+
+
+def test_runner_preserves_pass_at_confidence_threshold(tmp_path: Path) -> None:
+    class _ThresholdConfidencePlugin:
+        plugin_id = "threshold-confidence"
+        plugin_version = "1.0.0"
+
+        def evaluate(self, target_dir: Path) -> list[CheckResult]:
+            return [
+                CheckResult(
+                    check_id="CHK-THRESHOLD-CONFIDENCE",
+                    status=CheckStatus.PASS,
+                    message="Evidence meets the confidence threshold.",
+                    evidence=(Evidence(source="test", confidence=0.8),),
+                )
+            ]
+
+    attestation = ComplianceRunner().run(_ThresholdConfidencePlugin(), tmp_path)
+
+    assert attestation.results[0].status == CheckStatus.PASS
 
 
 def test_harness_detects_false_positive_in_non_compliant_scenario() -> None:
@@ -76,7 +121,7 @@ def test_harness_detects_false_positive_in_non_compliant_scenario() -> None:
                     check_id="CHK-1",
                     status=CheckStatus.PASS,
                     message="Always passes even when missing.",
-                    evidence=(Evidence(source="stub", confidence=0.5),),
+                    evidence=(Evidence(source="stub", confidence=0.9),),
                 )
             ]
 
