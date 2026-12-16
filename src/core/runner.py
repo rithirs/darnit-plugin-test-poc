@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
 from src.core.models import CheckResult, CheckStatus, CompliancePlugin, Evidence
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -64,22 +67,31 @@ class ComplianceRunner:
         self._timestamp_iso = timestamp_iso
 
     def _enforce_evidence_invariant(self, result: CheckResult) -> CheckResult:
-        """Prevent PASS verdicts when no Evidence is present."""
-        if result.status == CheckStatus.PASS and not result.has_evidence():
-            guard_evidence = Evidence(
-                source="core_runner_guardrail",
-                confidence=1.0,
-                artifact_path=None,
-                details="Plugin returned PASS without supporting Evidence; downgraded to ERROR.",
+        """Downgrade PASS verdicts that lack sufficiently confident evidence."""
+        if result.status == CheckStatus.PASS:
+            reasons = []
+            if not result.evidence:
+                reasons.append("no evidence items were provided")
+            if any(evidence.confidence < 0.8 for evidence in result.evidence):
+                reasons.append("evidence confidence is below the required 0.8")
+
+            if not reasons:
+                return result
+
+            reason = "; ".join(reasons)
+            logger.warning(
+                "Downgraded PASS for check '%s' to INCONCLUSIVE: %s.",
+                result.check_id,
+                reason,
             )
             return CheckResult(
                 check_id=result.check_id,
-                status=CheckStatus.ERROR,
+                status=CheckStatus.INCONCLUSIVE,
                 message=(
-                    f"Rejected unsubstantiated PASS for '{result.check_id}': "
-                    "non-empty Evidence is required for PASS."
+                    f"PASS for '{result.check_id}' was downgraded to INCONCLUSIVE: "
+                    f"{reason}."
                 ),
-                evidence=(guard_evidence,),
+                evidence=result.evidence,
                 metadata={**result.metadata, "evidence_enforced": "true"},
             )
         return result
