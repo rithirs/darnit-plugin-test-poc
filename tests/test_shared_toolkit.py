@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from plugins.example_hygiene_plugin import HygienePlugin
+from plugins.sbom_presence_plugin import SBOMPresencePlugin
 from src.core.models import CheckResult, CheckStatus, Evidence
 from src.core.runner import ComplianceRunner
 from src.toolkit.harness import FixtureScenario, PluginTestHarness, format_report_table, main
@@ -33,18 +34,22 @@ class _BuggyEmptyEvidencePlugin:
         ]
 
 
-def test_example_hygiene_plugin_via_shared_harness() -> None:
-    plugin = HygienePlugin()
+def test_plugins_via_shared_standard_neutral_harness() -> None:
     harness = PluginTestHarness()
+    plugins_and_fixtures = (
+        (HygienePlugin(), HygienePlugin.default_fixtures()),
+        (SBOMPresencePlugin(), SBOMPresencePlugin.default_fixtures()),
+    )
 
-    report = harness.run_scenarios(plugin, HygienePlugin.default_fixtures())
+    for plugin, fixtures in plugins_and_fixtures:
+        report = harness.run_scenarios(plugin, fixtures)
 
-    assert report.total_scenarios == 3
-    assert report.passed_scenarios == 3
-    assert report.false_positive_count == 0
-    assert report.precision == 1.0
-    for outcome in report.outcomes:
-        assert outcome.passed, f"Scenario failed: {outcome.violations}"
+        assert report.total_scenarios == 3
+        assert report.passed_scenarios == 3
+        assert report.false_positive_count == 0
+        assert report.precision == 1.0
+        for outcome in report.outcomes:
+            assert outcome.passed, f"Scenario failed: {outcome.violations}"
 
 
 def test_runner_downgrades_pass_without_evidence(tmp_path: Path, caplog) -> None:
@@ -144,9 +149,15 @@ def test_harness_detects_false_positive_in_non_compliant_scenario() -> None:
 
 
 def test_cli_harness_entrypoint_exits_zero(capsys) -> None:
-    exit_code = main(["--plugin", "plugins.example_hygiene_plugin:HygienePlugin"])
-    captured = capsys.readouterr()
+    plugin_specs = (
+        ("plugins.example_hygiene_plugin:HygienePlugin", "example-repo-hygiene"),
+        ("plugins.sbom_presence_plugin:SBOMPresencePlugin", "example-sbom-presence"),
+    )
 
-    assert exit_code == 0
-    assert "example-repo-hygiene" in captured.out
-    assert "False Positives: 0" in captured.out
+    for plugin_spec, plugin_id in plugin_specs:
+        exit_code = main(["--plugin", plugin_spec])
+        captured = capsys.readouterr()
+
+        assert exit_code == 0
+        assert plugin_id in captured.out
+        assert "False Positives: 0" in captured.out

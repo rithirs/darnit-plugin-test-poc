@@ -11,6 +11,8 @@ A self-contained Python 3.11+ proof of concept demonstrating a **standard-indepe
    - `non_compliant`: Controls are violated → expects `FAIL`.
    - `ambiguous_missing_evidence`: Artifacts are absent, partial, or ambiguous → expects `INCONCLUSIVE` or `ERROR` (never `PASS`).
 
+The example hygiene and SBOM-presence plugins both implement the same `CompliancePlugin` interface and run through this shared harness, demonstrating that the core remains independent of any specific compliance standard.
+
 ## Setup
 
 Requires Python 3.11+ and `pytest` (uses Python standard library modules such as `dataclasses`, `enum`, `json`, `pathlib`, `re`, `argparse`, and `typing`).
