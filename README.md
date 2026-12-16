@@ -1,5 +1,7 @@
 # `darnit-plugin-test-poc`
 
+[![Terminal Demo 2](assets/demo2.gif)](https://asciinema.org/a/lBc78cYaHM0AVYjf)
+
 A self-contained Python 3.11+ proof of concept demonstrating a **standard-independent compliance check engine** and a **shared plugin testing toolkit**, inspired by OpenSSF Darnit and RFC-0001 plugin architecture.
 
 ## Why Compliance Plugins Need a Shared Testing Toolkit and Standard-Neutral Core
